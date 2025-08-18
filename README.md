@@ -247,7 +247,7 @@ Este projeto está licenciado sob a Licença MIT - veja o arquivo [LICENSE](LICE
 
 <div align="center">
 
-**FusionTech Team - FIAP Challenge 2024**
+**FusionTech Team - FIAP Challenge 2025**
 
 Desenvolvido com ❤️ para um futuro mais sustentável
 
