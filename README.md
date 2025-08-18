@@ -233,7 +233,7 @@ Este repositório representa a **Fase 1** de um sistema mais amplo de classifica
 
 ### 📋 **Fases do Projeto**
 
-#### ✅ **Fase 1: Sistema de Visão e IA (CONCLUÍDA)**
+#### ✅ **Fase 1: Sistema de Visão e IA (TREINANDO)**
 - **Status**: ✅ Implementado neste repositório
 - **Componentes**:
   - Sistema de Computer Vision com YOLOv8
@@ -259,48 +259,13 @@ Braço Robótico 6-DOF (complexo) → Pórtico Cartesiano 2-Eixos (simplificado)
 - **Fonte 12V 20A** - Alimentação do sistema
 - **Microsoft Kinect** - Visão 3D posicionada verticalmente
 
-### 🔧 **Arquitetura do Sistema Completo**
-
-<div align="center">
-
-```mermaid
-graph TD
-    A[Kinect - Visão 3D] --> B[Sistema Computer Vision]
-    B --> C[YOLOv8 + Classificação]
-    C --> D[Cálculo de Coordenadas]
-    D --> E[Comando G-Code]
-    E --> F[Arduino + GRBL]
-    F --> G[Motores Nema 17]
-    G --> H[Pórtico Cartesiano]
-    H --> I[Coleta por Vácuo]
-    I --> J[Triagem em Caixas]
-    
-    subgraph "Fase 1 - Software"
-        B
-        C
-    end
-    
-    subgraph "Fase 2 - Hardware"
-        A
-        D
-        E
-        F
-        G
-        H
-        I
-        J
-    end
-```
-
-</div>
-
 ### ⚙️ **Especificações Técnicas da Fase 2**
 
 #### **Sistema Mecânico:**
 - **Pórtico Cartesiano de 2 Eixos**:
   - **Eixo X**: Movimento horizontal (fuso TR8 + Nema 17)
   - **Eixo Z/θ**: Inclinação do braço (Nema 17)
-  - **Alcance**: Extensão além da esteira para múltiplas caixas
+  - **Alcance**: Extensão além da esteira para descarte dos itens
   - **End-Effector**: Garra por vácuo com ventosa de silicone
 
 #### **Sistema de Controle:**
@@ -329,16 +294,6 @@ graph TD
   - Evita oclusão entre objetos
   - Reduz complexidade matemática
 
-#### **Layout das Caixas de Triagem:**
-```
-[Kinect]
-    ↓
-[Esteira] → [Caixa 1] [Caixa 2] [Caixa 3] [Caixa 4]
-              Metal     Plástico  Papel     Vidro
-    ←──────── Pórtico Extenso ──────→
-```
-
-### 🔬 **Inovações Técnicas**
 
 #### **Calibração Câmera-Robô:**
 - **Método**: Calibração com objeto de referência
@@ -354,37 +309,28 @@ graph TD
 - **Depois**: GRBL + G-Code (direto e eficiente)
 - **Benefício**: 90% redução na complexidade de código
 
-### 📊 **Métricas Esperadas (Fase 2)**
 
-| Métrica | Valor Esperado |
-|---------|----------------|
-| **Precisão de Posicionamento** | ±2mm |
-| **Velocidade de Classificação** | 1 objeto/10-15s |
-| **Taxa de Acerto** | >95% (com modelos treinados) |
-| **Tipos de Material** | 4+ categorias simultâneas |
-| **Peso Máximo Objeto** | 500g (capacidade vácuo) |
+### 🛠️ **Próximos Passos**
 
-### 🛠️ **Próximos Milestones**
-
-#### **Milestone 2.1: Mecânica** (4-6 semanas)
+#### **2.1: Mecânica**
 - [ ] Design CAD da estrutura do pórtico
 - [ ] Montagem física dos eixos X e Z
 - [ ] Integração sistema de vácuo
 - [ ] Testes de movimento manual
 
-#### **Milestone 2.2: Eletrônica** (2-3 semanas)
+#### **2.2: Eletrônica**
 - [ ] Montagem CNC Shield + drivers
 - [ ] Instalação firmware GRBL
 - [ ] Configuração relé para bomba vácuo
 - [ ] Testes de comunicação G-Code
 
-#### **Milestone 2.3: Software de Integração** (3-4 semanas)
+#### **2.3: Software de Integração**
 - [ ] Adaptação pipeline CV para coordenadas físicas
 - [ ] Implementação calibração câmera-robô
 - [ ] Sistema de comandos G-Code
 - [ ] Interface de controle unificada
 
-#### **Milestone 2.4: Sistema Completo** (2-3 semanas)
+#### **2.4: Sistema Completo**
 - [ ] Integração end-to-end
 - [ ] Testes de performance e precisão
 - [ ] Otimização de velocidade
@@ -409,7 +355,6 @@ graph TD
 Para detalhes completos da evolução do hardware e especificações técnicas, consulte:
 - 🤖 **[Evolução do Hardware - Sistema Robótico](docs/HARDWARE_EVOLUTION.md)** - Especificações completas do pórtico cartesiano
 - 📚 **[Documentação Técnica Completa](docs/)** - Índice de toda documentação do projeto
-
 ---
 
 ## 🤝 Contribuição
@@ -424,19 +369,11 @@ Contribuições são bem-vindas! Para contribuir:
 
 ---
 
-## 📄 Licença
-
-Este projeto está licenciado sob a Licença MIT - veja o arquivo [LICENSE](LICENSE) para detalhes.
-
----
-
 ## 👥 Equipe
 
 <div align="center">
 
-**FusionTech Team - FIAP Challenge 2025**
-
-Desenvolvido com ❤️ para um futuro mais sustentável
+**FusionTech - FIAP Challenge 2025**
 
 </div>
 
