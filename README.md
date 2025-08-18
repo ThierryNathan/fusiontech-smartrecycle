@@ -407,7 +407,8 @@ graph TD
 ### 📄 **Documentação Técnica**
 
 Para detalhes completos da evolução do hardware e especificações técnicas, consulte:
-- 📋 [Mudanças projeto - Braço Robótico.pdf](Exemplos/Mudanças%20projeto%20-%20Braço%20Robótico.pdf)
+- 🤖 **[Evolução do Hardware - Sistema Robótico](docs/HARDWARE_EVOLUTION.md)** - Especificações completas do pórtico cartesiano
+- 📚 **[Documentação Técnica Completa](docs/)** - Índice de toda documentação do projeto
 
 ---
 
