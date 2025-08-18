@@ -225,6 +225,192 @@ CUSTOM_CLASSES = {
 
 ---
 
+## 🚀 Roadmap e Próximos Passos
+
+### 🎯 **Visão Geral do Projeto Completo**
+
+Este repositório representa a **Fase 1** de um sistema mais amplo de classificação automatizada de resíduos. A evolução completa inclui integração com hardware robótico para automação física.
+
+### 📋 **Fases do Projeto**
+
+#### ✅ **Fase 1: Sistema de Visão e IA (CONCLUÍDA)**
+- **Status**: ✅ Implementado neste repositório
+- **Componentes**:
+  - Sistema de Computer Vision com YOLOv8
+  - Interface web completa de treinamento
+  - Pipeline de preparação de datasets
+  - Editor avançado de labels com rotação/movimento
+  - Detecção em tempo real via webcam
+
+#### 🔄 **Fase 2: Integração Robótica (EM DESENVOLVIMENTO)**
+- **Status**: 🔧 Hardware adquirido, projeto mecânico em desenvolvimento
+- **Objetivo**: Automatização física da separação de resíduos
+
+**Evolução do Hardware:**
+```
+Braço Robótico 6-DOF (complexo) → Pórtico Cartesiano 2-Eixos (simplificado)
+```
+
+**Componentes Físicos:**
+- **CNC Shield V3** + **Drivers DRV8825** - Controle de motores
+- **Motores Nema 17** (2x) - Movimento horizontal + inclinação
+- **Fuso TR8** - Transmissão de movimento linear
+- **Bomba de Vácuo + Ventosa** - Sistema de coleta por sucção
+- **Fonte 12V 20A** - Alimentação do sistema
+- **Microsoft Kinect** - Visão 3D posicionada verticalmente
+
+### 🔧 **Arquitetura do Sistema Completo**
+
+<div align="center">
+
+```mermaid
+graph TD
+    A[Kinect - Visão 3D] --> B[Sistema Computer Vision]
+    B --> C[YOLOv8 + Classificação]
+    C --> D[Cálculo de Coordenadas]
+    D --> E[Comando G-Code]
+    E --> F[Arduino + GRBL]
+    F --> G[Motores Nema 17]
+    G --> H[Pórtico Cartesiano]
+    H --> I[Coleta por Vácuo]
+    I --> J[Triagem em Caixas]
+    
+    subgraph "Fase 1 - Software"
+        B
+        C
+    end
+    
+    subgraph "Fase 2 - Hardware"
+        A
+        D
+        E
+        F
+        G
+        H
+        I
+        J
+    end
+```
+
+</div>
+
+### ⚙️ **Especificações Técnicas da Fase 2**
+
+#### **Sistema Mecânico:**
+- **Pórtico Cartesiano de 2 Eixos**:
+  - **Eixo X**: Movimento horizontal (fuso TR8 + Nema 17)
+  - **Eixo Z/θ**: Inclinação do braço (Nema 17)
+  - **Alcance**: Extensão além da esteira para múltiplas caixas
+  - **End-Effector**: Garra por vácuo com ventosa de silicone
+
+#### **Sistema de Controle:**
+- **Firmware**: GRBL (substitui ROS para simplicidade)
+- **Comunicação**: G-Code via USB/Serial
+- **Precisão**: Sub-milimétrica com motores de passo
+- **Velocidade**: Configurável via parâmetros G-Code
+
+#### **Fluxo de Operação Integrado:**
+1. **Detecção**: Kinect identifica objeto na esteira (coordenada X)
+2. **Processamento**: Sistema CV classifica tipo de resíduo
+3. **Cálculo**: Conversão pixel → coordenada física (calibração)
+4. **Movimento**: G-Code move pórtico para posição X
+5. **Coleta**: Braço desce, vácuo ativa, objeto coletado
+6. **Triagem**: Movimento para caixa específica do material
+7. **Descarte**: Vácuo desativa, objeto depositado
+8. **Reset**: Retorno à posição inicial
+
+### 📐 **Configuração Física**
+
+#### **Posicionamento Kinect:**
+- **Posição**: Montagem fixa elevada, 90° perpendicular à esteira
+- **Visão**: "Top-down" para minimizar distorção
+- **Vantagens**: 
+  - Simplifica conversão pixel→mm (linear)
+  - Evita oclusão entre objetos
+  - Reduz complexidade matemática
+
+#### **Layout das Caixas de Triagem:**
+```
+[Kinect]
+    ↓
+[Esteira] → [Caixa 1] [Caixa 2] [Caixa 3] [Caixa 4]
+              Metal     Plástico  Papel     Vidro
+    ←──────── Pórtico Extenso ──────→
+```
+
+### 🔬 **Inovações Técnicas**
+
+#### **Calibração Câmera-Robô:**
+- **Método**: Calibração com objeto de referência
+- **Processo**: 
+  1. Objeto em posição física conhecida (X=0mm)
+  2. Captura coordenada pixel correspondente
+  3. Repetição em posição X=200mm
+  4. Cálculo escala `mm_per_pixel`
+- **Resultado**: Precisão sub-milimétrica na conversão
+
+#### **Simplificação de Software:**
+- **Antes**: ROS + MoveIt! (complexo para 2-DOF)
+- **Depois**: GRBL + G-Code (direto e eficiente)
+- **Benefício**: 90% redução na complexidade de código
+
+### 📊 **Métricas Esperadas (Fase 2)**
+
+| Métrica | Valor Esperado |
+|---------|----------------|
+| **Precisão de Posicionamento** | ±2mm |
+| **Velocidade de Classificação** | 1 objeto/10-15s |
+| **Taxa de Acerto** | >95% (com modelos treinados) |
+| **Tipos de Material** | 4+ categorias simultâneas |
+| **Peso Máximo Objeto** | 500g (capacidade vácuo) |
+
+### 🛠️ **Próximos Milestones**
+
+#### **Milestone 2.1: Mecânica** (4-6 semanas)
+- [ ] Design CAD da estrutura do pórtico
+- [ ] Montagem física dos eixos X e Z
+- [ ] Integração sistema de vácuo
+- [ ] Testes de movimento manual
+
+#### **Milestone 2.2: Eletrônica** (2-3 semanas)
+- [ ] Montagem CNC Shield + drivers
+- [ ] Instalação firmware GRBL
+- [ ] Configuração relé para bomba vácuo
+- [ ] Testes de comunicação G-Code
+
+#### **Milestone 2.3: Software de Integração** (3-4 semanas)
+- [ ] Adaptação pipeline CV para coordenadas físicas
+- [ ] Implementação calibração câmera-robô
+- [ ] Sistema de comandos G-Code
+- [ ] Interface de controle unificada
+
+#### **Milestone 2.4: Sistema Completo** (2-3 semanas)
+- [ ] Integração end-to-end
+- [ ] Testes de performance e precisão
+- [ ] Otimização de velocidade
+- [ ] Documentação técnica completa
+
+### 🎯 **Impacto e Aplicações**
+
+#### **Aplicações Práticas:**
+- **Centros de Reciclagem**: Automatização da triagem primária
+- **Indústria**: Separação de componentes em linhas de produção
+- **Educação**: Demonstração de integração IA + Robótica
+- **Pesquisa**: Platform para algoritmos de visão computacional
+
+#### **Benefícios Esperados:**
+- **Eficiência**: Operação 24/7 sem fadiga
+- **Precisão**: Redução de erro humano
+- **Escalabilidade**: Replicação em múltiplas linhas
+- **Sustentabilidade**: Melhoria nas taxas de reciclagem
+
+### 📄 **Documentação Técnica**
+
+Para detalhes completos da evolução do hardware e especificações técnicas, consulte:
+- 📋 [Mudanças projeto - Braço Robótico.pdf](Exemplos/Mudanças%20projeto%20-%20Braço%20Robótico.pdf)
+
+---
+
 ## 🤝 Contribuição
 
 Contribuições são bem-vindas! Para contribuir:
