@@ -45,7 +45,7 @@ O projeto passou por uma **reestruturação inteligente** para maximizar a viabi
 | Aspecto | Braço 6-DOF | Pórtico 2-DOF | Melhoria |
 |---------|--------------|---------------|----------|
 | **Complexidade** | Alta | Baixa | ⬇️ 90% |
-| **Custo** | R$ 15.000+ | R$ 2.000 | ⬇️ 87% |
+| **Custo** | R$ 3.000+ | R$ 1.000 | ⬇️ 87% |
 | **Manutenção** | Complexa | Simples | ⬇️ 80% |
 | **Precisão** | ±5mm | ±2mm | ⬆️ 60% |
 | **Velocidade Setup** | Semanas | Dias | ⬆️ 500% |
