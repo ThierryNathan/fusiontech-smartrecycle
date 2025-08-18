@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+python-multipart
+aiofiles
+sqlmodel
+jinja2
+opencv-python
+tqdm
+ultralytics
+opencv-python
+tqdm
+ultralytics

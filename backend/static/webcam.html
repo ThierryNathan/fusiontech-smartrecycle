@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartRecycle - Webcam Detection</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: white;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .webcam-section {
+            background: rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .webcam-container {
+            position: relative;
+            max-width: 800px;
+            margin: 0 auto 20px;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            background: #000;
+        }
+
+        #webcam {
+            width: 100%;
+            height: auto;
+            display: block;
+            min-height: 300px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+
+        .controls-row {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            align-items: center;
+            margin: 10px 0 0;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            min-width: 120px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: linear-gradient(45deg, #2196F3, #1976D2);
+            color: white;
+        }
+
+        .btn-danger {
+            background: linear-gradient(45deg, #f44336, #d32f2f);
+            color: white;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status-section {
+            background: rgba(255,255,255,0.1);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .status {
+            padding: 15px;
+            border-radius: 10px;
+            margin: 10px 0;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .status.success {
+            background: rgba(76, 175, 80, 0.3);
+            border: 1px solid #4CAF50;
+            color: #4CAF50;
+        }
+
+        .status.error {
+            background: rgba(244, 67, 54, 0.3);
+            border: 1px solid #f44336;
+            color: #f44336;
+        }
+
+        .status.info {
+            background: rgba(33, 150, 243, 0.3);
+            border: 1px solid #2196F3;
+            color: #2196F3;
+        }
+
+        .detections-section {
+            background: rgba(255,255,255,0.1);
+            border-radius: 15px;
+            padding: 20px;
+        }
+
+        .detections-list {
+            list-style: none;
+        }
+
+        .detection-item {
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 10px;
+            border-left: 4px solid #4CAF50;
+        }
+
+        .detection-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+
+        .confidence-bar {
+            background: rgba(255,255,255,0.2);
+            height: 6px;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4CAF50, #8BC34A);
+            transition: width 0.3s ease;
+        }
+
+        .back-btn {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 10px 15px;
+            border-radius: 25px;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+
+        .back-btn:hover {
+            background: rgba(255,255,255,0.3);
+            transform: translateX(-5px);
+        }
+
+        .debug-info {
+            font-size: 0.9rem;
+            opacity: 0.8;
+            margin-top: 10px;
+        }
+
+        /* Overlay para desenhar bounding boxes */
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .controls {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .btn {
+                width: 100%;
+                max-width: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="back-btn" onclick="window.location.href='/'">← Voltar</button>
+    
+    <div class="container">
+        <div class="header">
+            <h1>SmartRecycle - Detecção por Webcam</h1>
+            <p>Sistema reconstruído para detecção robusta</p>
+        </div>
+
+        <div class="webcam-section">
+            <div class="webcam-container">
+                <video id="webcam" autoplay muted playsinline>
+                    <p>Seu navegador não suporta vídeo.</p>
+                </video>
+                <canvas id="overlay"></canvas>
+            </div>
+            
+            <div class="controls">
+                <button id="startBtn" class="btn btn-primary">Iniciar Webcam</button>
+                <button id="testBtn" class="btn btn-secondary">Testar Sistema</button>
+                <button id="captureBtn" class="btn btn-secondary" disabled>Capturar e Detectar</button>
+                <button id="autoBtn" class="btn btn-secondary" disabled>Auto Detecção</button>
+                <button id="stopBtn" class="btn btn-danger" disabled>Parar</button>
+            </div>
+
+            <div class="controls-row">
+                <label for="confSlider">Confiança:
+                    <strong><span id="confValue">0.25</span></strong>
+                </label>
+                <input id="confSlider" type="range" min="0" max="1" step="0.01" value="0.25" style="width: 250px;">
+                <button id="clearOverlayBtn" class="btn">Limpar Boxes</button>
+            </div>
+        </div>
+
+        <div class="status-section">
+            <h3>Status do Sistema</h3>
+            <div id="status" class="status info">
+                Clique em "Testar Sistema" para verificar se tudo está funcionando
+            </div>
+            <div id="modelStatus" class="debug-info"></div>
+        </div>
+
+        <div class="detections-section">
+            <h3>Detecções em Tempo Real</h3>
+            <ul id="detectionsList" class="detections-list">
+                <li class="detection-item">Nenhuma detecção ainda</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Variáveis globais
+        let stream = null;
+        let isAutoDetecting = false;
+        let autoInterval = null;
+        let canvas = null;
+        let ctx = null;
+    let overlay = null;
+    let overlayCtx = null;
+
+        // Elementos DOM
+        const startBtn = document.getElementById('startBtn');
+        const testBtn = document.getElementById('testBtn');
+        const captureBtn = document.getElementById('captureBtn');
+        const autoBtn = document.getElementById('autoBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const webcam = document.getElementById('webcam');
+        const status = document.getElementById('status');
+        const modelStatus = document.getElementById('modelStatus');
+        const detectionsList = document.getElementById('detectionsList');
+    const confSlider = document.getElementById('confSlider');
+    const confValue = document.getElementById('confValue');
+    const clearOverlayBtn = document.getElementById('clearOverlayBtn');
+
+        // Inicialização
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('=== WEBCAM INTERFACE CARREGADA ===');
+            checkModelStatus();
+            
+            // Criar canvas para captura
+            canvas = document.createElement('canvas');
+            ctx = canvas.getContext('2d');
+
+            // Overlay para boxes
+            overlay = document.getElementById('overlay');
+            overlayCtx = overlay.getContext('2d');
+
+            // Atualizar valor visual do slider
+            confSlider.addEventListener('input', () => {
+                confValue.textContent = Number(confSlider.value).toFixed(2);
+            });
+            clearOverlayBtn.addEventListener('click', () => clearOverlay());
+        });
+
+        // Verificar status do modelo
+        async function checkModelStatus() {
+            try {
+                console.log('Verificando status do modelo...');
+                const response = await fetch('/api/webcam/model-status');
+                
+                if (response.ok) {
+                    const modelInfo = await response.json();
+                    console.log('Status do modelo:', modelInfo);
+                    
+                    if (modelInfo.model_available) {
+                        modelStatus.textContent = `Modelo treinado disponível (${modelInfo.model_size_mb} MB)`;
+                    } else {
+                        modelStatus.textContent = `Usando modelo padrão YOLOv8n - ${modelInfo.message}`;
+                    }
+                } else {
+                    modelStatus.textContent = 'Erro ao verificar modelo';
+                }
+            } catch (error) {
+                console.error('Erro ao verificar modelo:', error);
+                modelStatus.textContent = 'Erro de conexão';
+            }
+        }
+
+        // Testar sistema
+        testBtn.addEventListener('click', async function() {
+            try {
+                updateStatus('Testando sistema...', 'info');
+                console.log('=== INICIANDO TESTE DO SISTEMA ===');
+                
+                const response = await fetch('/api/webcam/test', {
+                    method: 'POST'
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    console.log('Resultado do teste:', result);
+                    
+                    if (result.success) {
+                        updateStatus('Sistema funcionando! YOLO carregado com sucesso.', 'success');
+                        
+                        // Mostrar resultado do teste
+                        const testResult = result.test_result;
+                        updateDetections([{
+                            class_name: `Teste: ${testResult.total_objects} objetos detectados`,
+                            confidence: testResult.success ? 1.0 : 0.0,
+                            timestamp: new Date().toLocaleTimeString()
+                        }]);
+                    } else {
+                        updateStatus(`Erro no teste: ${result.error}`, 'error');
+                    }
+                } else {
+                    updateStatus('Erro na API de teste', 'error');
+                }
+                
+            } catch (error) {
+                console.error('Erro no teste:', error);
+                updateStatus(`Erro de conexão: ${error.message}`, 'error');
+            }
+        });
+
+        // Iniciar webcam
+        startBtn.addEventListener('click', async function() {
+            try {
+                updateStatus('Iniciando webcam...', 'info');
+                console.log('=== INICIANDO WEBCAM ===');
+                
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        width: { ideal: 640 },
+                        height: { ideal: 480 },
+                        facingMode: 'environment'
+                    } 
+                });
+                
+                webcam.srcObject = stream;
+                console.log('Webcam iniciada com sucesso');
+
+                // Ajustar overlay quando metadados do vídeo estiverem prontos
+                webcam.addEventListener('loadedmetadata', () => {
+                    sizeOverlayToVideo();
+                }, { once: true });
+                
+                // Atualizar botões
+                startBtn.disabled = true;
+                captureBtn.disabled = false;
+                autoBtn.disabled = false;
+                stopBtn.disabled = false;
+                
+                updateStatus('Webcam iniciada! Pronto para detectar objetos.', 'success');
+                
+            } catch (error) {
+                console.error('Erro ao acessar webcam:', error);
+                updateStatus(`Erro ao acessar webcam: ${error.message}`, 'error');
+            }
+        });
+
+        // Capturar e detectar
+        captureBtn.addEventListener('click', function() {
+            if (!stream) return;
+            
+            console.log('=== CAPTURANDO FRAME ===');
+            updateStatus('Capturando e analisando frame...', 'info');
+            
+            // Capturar frame
+            canvas.width = webcam.videoWidth;
+            canvas.height = webcam.videoHeight;
+            ctx.drawImage(webcam, 0, 0);
+            
+            // Converter para blob e enviar
+            canvas.toBlob(async function(blob) {
+                await detectObjects(blob);
+            }, 'image/jpeg', 0.8);
+        });
+
+        // Auto detecção
+        autoBtn.addEventListener('click', function() {
+            if (!stream) return;
+            
+            if (!isAutoDetecting) {
+                // Iniciar auto detecção
+                isAutoDetecting = true;
+                autoBtn.textContent = 'Parar Auto';
+                captureBtn.disabled = true;
+                
+                updateStatus('Auto detecção ativa (a cada 3 segundos)', 'info');
+                
+                autoInterval = setInterval(function() {
+                    console.log('=== AUTO CAPTURA ===');
+                    canvas.width = webcam.videoWidth;
+                    canvas.height = webcam.videoHeight;
+                    ctx.drawImage(webcam, 0, 0);
+                    
+                    canvas.toBlob(async function(blob) {
+                        await detectObjects(blob);
+                    }, 'image/jpeg', 0.8);
+                }, 3000);
+                
+            } else {
+                // Parar auto detecção
+                stopAutoDetection();
+            }
+        });
+
+        // Parar tudo
+        stopBtn.addEventListener('click', function() {
+            stopEverything();
+        });
+
+        // Função de detecção
+        async function detectObjects(blob) {
+            try {
+                console.log('=== ENVIANDO PARA DETECÇÃO ===');
+                console.log('Tamanho do blob:', blob.size);
+                
+                const formData = new FormData();
+                formData.append('image', blob, 'webcam_frame.jpg');
+                const conf = Number(confSlider.value || '0.25');
+                formData.append('confidence', String(conf));
+                
+                const response = await fetch('/api/webcam/detect', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                console.log('Resposta da API:', response.status);
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    console.log('Resultado da detecção:', result);
+                    
+                    if (result.success) {
+                        updateStatus(`Detecção concluída: ${result.total_objects} objetos encontrados (${result.model_used})`, 'success');
+                        
+                        // Atualizar lista de detecções
+                        const detections = result.detections.map(detection => ({
+                            class_name: detection.class_name,
+                            confidence: detection.confidence,
+                            timestamp: new Date().toLocaleTimeString()
+                        }));
+                        
+                        updateDetections(detections);
+
+                        // Desenhar boxes no overlay
+                        drawBoxes(result.detections || []);
+                        
+                    } else {
+                        updateStatus(`Erro na detecção: ${result.error}`, 'error');
+                        console.error('Erro da API:', result.error);
+                        clearOverlay();
+                    }
+                } else {
+                    const errorText = await response.text();
+                    updateStatus(`Erro HTTP ${response.status}`, 'error');
+                    console.error('Erro HTTP:', response.status, errorText);
+                    clearOverlay();
+                }
+                
+            } catch (error) {
+                console.error('Erro na detecção:', error);
+                updateStatus(`Erro de conexão: ${error.message}`, 'error');
+                clearOverlay();
+            }
+        }
+
+        function sizeOverlayToVideo() {
+            if (!overlay || !webcam) return;
+            const w = webcam.videoWidth || 640;
+            const h = webcam.videoHeight || 480;
+            overlay.width = w;
+            overlay.height = h;
+        }
+
+        function clearOverlay() {
+            if (!overlayCtx || !overlay) return;
+            overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
+        }
+
+        function drawBoxes(detections) {
+            sizeOverlayToVideo();
+            clearOverlay();
+            if (!overlayCtx) return;
+            overlayCtx.lineWidth = 2;
+            overlayCtx.font = '14px Segoe UI';
+            detections.forEach(det => {
+                const { x1, y1, x2, y2 } = det.bbox || {};
+                if ([x1,y1,x2,y2].some(v => v === undefined)) return;
+                const w = x2 - x1;
+                const h = y2 - y1;
+                // Box
+                overlayCtx.strokeStyle = 'rgba(76, 175, 80, 1)';
+                overlayCtx.strokeRect(x1, y1, w, h);
+                // Label bg
+                const label = `${det.class_name || 'obj'} ${(det.confidence*100).toFixed(1)}%`;
+                const textW = overlayCtx.measureText(label).width + 8;
+                const textH = 18;
+                overlayCtx.fillStyle = 'rgba(76, 175, 80, 0.8)';
+                overlayCtx.fillRect(x1, Math.max(0, y1 - textH), textW, textH);
+                // Label text
+                overlayCtx.fillStyle = '#fff';
+                overlayCtx.fillText(label, x1 + 4, Math.max(12, y1 - 4));
+            });
+        }
+
+        // Atualizar lista de detecções
+        function updateDetections(detections) {
+            if (detections.length === 0) {
+                detectionsList.innerHTML = '<li class="detection-item">Nenhum objeto detectado neste frame</li>';
+                return;
+            }
+
+            detectionsList.innerHTML = detections.map(detection => `
+                <li class="detection-item">
+                    <div class="detection-header">
+                        <strong>${detection.class_name}</strong>
+                        <span>${detection.timestamp}</span>
+                    </div>
+                    <div class="confidence-bar">
+                        <div class="confidence-fill" style="width: ${detection.confidence * 100}%"></div>
+                    </div>
+                    <small>Confiança: ${(detection.confidence * 100).toFixed(1)}%</small>
+                </li>
+            `).join('');
+        }
+
+        // Atualizar status
+        function updateStatus(message, type) {
+            status.textContent = message;
+            status.className = `status ${type}`;
+            console.log(`STATUS [${type}]: ${message}`);
+        }
+
+        // Parar auto detecção
+        function stopAutoDetection() {
+            isAutoDetecting = false;
+            autoBtn.textContent = 'Auto Detecção';
+            captureBtn.disabled = false;
+            
+            if (autoInterval) {
+                clearInterval(autoInterval);
+                autoInterval = null;
+            }
+            
+            updateStatus('Auto detecção parada', 'info');
+        }
+
+        // Parar tudo
+        function stopEverything() {
+            // Parar auto detecção
+            stopAutoDetection();
+            
+            // Parar webcam
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+                webcam.srcObject = null;
+            }
+            
+            // Resetar botões
+            startBtn.disabled = false;
+            captureBtn.disabled = true;
+            autoBtn.disabled = true;
+            stopBtn.disabled = true;
+            
+            updateStatus('Sistema parado', 'info');
+            console.log('=== SISTEMA PARADO ===');
+            clearOverlay();
+        }
+
+        // Limpeza ao sair
+        window.addEventListener('beforeunload', function() {
+            stopEverything();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teste JavaScript</title>
+</head>
+<body>
+    <h1>🧪 Teste JavaScript</h1>
+    
+    <button onclick="testFunction()">Testar Função</button>
+    <button onclick="createProduct()">Testar Create Product</button>
+    
+    <div id="output"></div>
+    
+    <script>
+        // Função de teste simples
+        function testFunction() {
+            document.getElementById('output').innerHTML = '✅ Função de teste funcionando!';
+            console.log('✅ Função de teste executada');
+        }
+        
+        // Função createProduct simplificada
+        async function createProduct() {
+            try {
+                document.getElementById('output').innerHTML = '🔄 Testando criação de produto...';
+                
+                const response = await fetch('/api/products', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: 'Teste JS', description: 'Teste via JavaScript' })
+                });
+                
+                if (response.ok) {
+                    const product = await response.json();
+                    document.getElementById('output').innerHTML = `✅ Produto criado: ${product.name} (ID: ${product.id})`;
+                    console.log('✅ Produto criado:', product);
+                } else {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
+            } catch (error) {
+                document.getElementById('output').innerHTML = `❌ Erro: ${error.message}`;
+                console.error('❌ Erro:', error);
+            }
+        }
+        
+        console.log('🚀 Página de teste carregada');
+    </script>
+</body>
+</html>

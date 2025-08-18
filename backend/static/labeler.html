@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartRecycle - Ajuste de Labels</title>
+  <style>
+    body { font-family: Segoe UI, Arial, sans-serif; margin: 0; padding: 16px; }
+    .toolbar { display:flex; gap:12px; align-items:center; margin-bottom: 12px; }
+    .canvas-wrap { position: relative; display:inline-block; border:1px solid #ccc; }
+    #imgCanvas, #drawCanvas { display:block; }
+    #drawCanvas { position:absolute; top:0; left:0; pointer-events:auto; cursor: crosshair; }
+    .panel { margin-top: 12px; }
+    .list { margin-top: 8px; }
+    .row { display:flex; gap:8px; align-items:center; }
+    label { font-weight:600; }
+    select, button, input { padding: 6px 10px; }
+    .hint { opacity: 0.8; font-size: 0.9rem; }
+    .nav-btn { background: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer; transition: background 0.3s; }
+    .nav-btn:hover:not(:disabled) { background: #45a049; }
+    .nav-btn:disabled { background: #ccc; cursor: not-allowed; opacity: 0.6; }
+  </style>
+</head>
+<body>
+  <a href="/" style="text-decoration:none">← Voltar</a>
+  <h2>Ajuste manual de labels</h2>
+  <div class="toolbar">
+    <div class="row">
+      <label>Produto:</label>
+      <select id="productSelect" style="width:200px; padding: 6px 10px;">
+        <option value="">Selecione um produto...</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>Frame:</label>
+      <select id="frameSelect" style="width:220px; padding: 6px 10px;">
+        <option value="">Primeiro selecione um produto</option>
+      </select>
+    </div>
+    <div class="row">
+      <button id="prevFrameBtn" class="nav-btn" disabled>◀ Anterior</button>
+      <button id="nextFrameBtn" class="nav-btn" disabled>Próximo ▶</button>
+    </div>
+  <button id="loadBtn">Carregar</button>
+    <div class="row">
+      <label>Classe:</label>
+      <select id="classSelect"></select>
+    </div>
+    <button id="saveBtn">💾 Salvar Agora</button>
+  </div>
+  <div class="hint">Dica: clique e arraste para criar uma caixa. Clique no centro para mover, nas bordas para redimensionar. 🔄 Rotação: arraste o círculo ou R/Q (±15°), T (reset). 📍 Movimento: arraste o centro ou use setas (Shift = passos maiores). ✨ Salvamento automático ativado!</div>
+  <div class="canvas-wrap">
+    <canvas id="imgCanvas"></canvas>
+    <canvas id="drawCanvas"></canvas>
+  </div>
+  <div class="panel">
+    <strong>Caixas:</strong>
+    <div id="boxList" class="list"></div>
+  </div>
+  <script>
+    const imgCanvas = document.getElementById('imgCanvas');
+    const drawCanvas = document.getElementById('drawCanvas');
+    const ictx = imgCanvas.getContext('2d');
+    const dctx = drawCanvas.getContext('2d');
+    const productSelectEl = document.getElementById('productSelect');
+    const frameSelectEl = document.getElementById('frameSelect');
+    const prevFrameBtn = document.getElementById('prevFrameBtn');
+    const nextFrameBtn = document.getElementById('nextFrameBtn');
+    let currentFrames = [];
+    let currentFrameIndex = -1;
+    const classSelect = document.getElementById('classSelect');
+    const loadBtn = document.getElementById('loadBtn');
+    const saveBtn = document.getElementById('saveBtn');
+    const boxList = document.getElementById('boxList');
+
+    let boxes = []; // {class_id,x1,y1,x2,y2,custom_text?,rotation?}
+    let imgW = 0, imgH = 0;
+    let selected = -1;
+    let dragging = false;
+    let rotating = false;
+    let moving = false;
+    let startX=0, startY=0;
+    let initialBoxState = null;
+    let autoSaveTimeout = null;
+
+    function draw() {
+      dctx.clearRect(0,0,drawCanvas.width, drawCanvas.height);
+      dctx.lineWidth = 2; dctx.font = '13px Segoe UI';
+      boxes.forEach((b, i) => {
+        const color = i === selected ? 'rgba(255,0,0,1)' : 'rgba(0,200,0,1)';
+        dctx.strokeStyle = color;
+        
+        // Calculate center and dimensions
+        const centerX = (b.x1 + b.x2) / 2;
+        const centerY = (b.y1 + b.y2) / 2;
+        const width = b.x2 - b.x1;
+        const height = b.y2 - b.y1;
+        const rotation = b.rotation || 0;
+        
+        dctx.save();
+        
+        if (rotation !== 0) {
+          // Apply rotation
+          dctx.translate(centerX, centerY);
+          dctx.rotate(rotation * Math.PI / 180);
+          dctx.translate(-centerX, -centerY);
+        }
+        
+        // Draw rectangle
+        dctx.strokeRect(b.x1, b.y1, width, height);
+        
+        // Draw label
+        const label = b.custom_text || `${classSelect.options[b.class_id]?.text || 'obj'}`;
+        const textW = dctx.measureText(label).width + 6;
+        dctx.fillStyle = color.replace('1)', '0.2)');
+        dctx.fillRect(b.x1, Math.max(0, b.y1-16), textW, 16);
+        dctx.fillStyle = '#000';
+        dctx.fillText(label, b.x1+3, Math.max(12, b.y1-4));
+        
+        // Draw rotation handle and move indicator for selected box
+        if (i === selected) {
+          // Rotation handle
+          dctx.fillStyle = color;
+          const handleX = centerX;
+          const handleY = b.y1 - 25;
+          dctx.beginPath();
+          dctx.arc(handleX, handleY, 6, 0, 2 * Math.PI);
+          dctx.fill();
+          
+          // Draw line from box to rotation handle
+          dctx.strokeStyle = color;
+          dctx.setLineDash([3, 3]);
+          dctx.beginPath();
+          dctx.moveTo(centerX, b.y1);
+          dctx.lineTo(handleX, handleY);
+          dctx.stroke();
+          dctx.setLineDash([]);
+          
+          // Draw move indicator (crosshair in center)
+          dctx.strokeStyle = color;
+          dctx.lineWidth = 1;
+          dctx.setLineDash([2, 2]);
+          const crossSize = 8;
+          dctx.beginPath();
+          dctx.moveTo(centerX - crossSize, centerY);
+          dctx.lineTo(centerX + crossSize, centerY);
+          dctx.moveTo(centerX, centerY - crossSize);
+          dctx.lineTo(centerX, centerY + crossSize);
+          dctx.stroke();
+          dctx.setLineDash([]);
+          dctx.lineWidth = 2;
+        }
+        
+        dctx.restore();
+      });
+      renderList();
+    }
+
+    function renderList() {
+      boxList.innerHTML = boxes.map((b,i)=>`
+        <div style="padding:4px;border-left:4px solid ${i===selected?'#f33':'#3a3'};margin:4px 0;cursor:pointer" onclick="selectIdx(${i})">
+          #${i+1} [${b.x1|0},${b.y1|0}]→[${b.x2|0},${b.y2|0}] ${b.rotation ? `🔄${Math.round(b.rotation)}°` : ''} - ${b.custom_text || classSelect.options[b.class_id]?.text||'obj'}
+          ${i===selected ? `<br><input type="text" id="labelInput${i}" value="${b.custom_text||''}" placeholder="Label personalizado" onblur="updateCustomLabel(${i}, this.value)" style="margin-top:4px;width:100%;padding:2px;" />` : ''}
+        </div>`).join('') || '<em>Nenhuma caixa</em>';
+    }
+    window.selectIdx = (i)=>{ selected = i; draw(); };
+    
+    // Auto-save function with debouncing
+    function scheduleAutoSave() {
+      if (autoSaveTimeout) {
+        clearTimeout(autoSaveTimeout);
+      }
+      autoSaveTimeout = setTimeout(async () => {
+        await autoSaveLabels();
+      }, 1000); // Save after 1 second of inactivity
+    }
+    
+    async function autoSaveLabels() {
+      const pid = Number(productSelectEl.value);
+      const fn = frameSelectEl.value.trim();
+      if (!pid || !fn) return;
+      
+      try {
+        const body = { product_id: pid, filename: fn, width: imgW, height: imgH, boxes };
+        const response = await fetch('/api/labeler/label/save', { 
+          method:'POST', 
+          headers:{'Content-Type':'application/json'}, 
+          body: JSON.stringify(body) 
+        });
+        const result = await response.json();
+        if (result.saved) {
+          console.log(`✅ Auto-saved ${result.count} labels`);
+          // Optional: show a subtle indicator
+          showAutoSaveIndicator(true);
+        } else {
+          console.error('Auto-save failed:', result.error);
+          showAutoSaveIndicator(false);
+        }
+      } catch (error) {
+        console.error('Auto-save error:', error);
+        showAutoSaveIndicator(false);
+      }
+    }
+    
+    function showAutoSaveIndicator(success) {
+      // Create or update auto-save indicator
+      let indicator = document.getElementById('autoSaveIndicator');
+      if (!indicator) {
+        indicator = document.createElement('div');
+        indicator.id = 'autoSaveIndicator';
+        indicator.style.cssText = 'position: fixed; top: 10px; right: 10px; padding: 8px 12px; border-radius: 4px; font-size: 0.9rem; z-index: 1000; transition: opacity 0.3s;';
+        document.body.appendChild(indicator);
+      }
+      
+      if (success) {
+        indicator.textContent = '✅ Salvo automaticamente';
+        indicator.style.backgroundColor = 'rgba(76, 175, 80, 0.9)';
+        indicator.style.color = 'white';
+      } else {
+        indicator.textContent = '❌ Erro ao salvar';
+        indicator.style.backgroundColor = 'rgba(244, 67, 54, 0.9)';
+        indicator.style.color = 'white';
+      }
+      
+      indicator.style.opacity = '1';
+      setTimeout(() => {
+        indicator.style.opacity = '0';
+      }, 2000);
+    }
+    
+    window.updateCustomLabel = async (boxIndex, customText) => {
+      const pid = Number(productSelectEl.value||1);
+      const fn = frameSelectEl.value.trim();
+      if (!fn) return;
+      
+      try {
+        if (customText.trim()) {
+          // Save custom label
+          const response = await fetch('/api/labeler/label/custom/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              product_id: pid,
+              filename: fn,
+              box_index: boxIndex,
+              custom_text: customText.trim()
+            })
+          });
+          const result = await response.json();
+          if (result.saved) {
+            boxes[boxIndex].custom_text = customText.trim();
+          }
+        } else {
+          // Delete custom label
+          const response = await fetch(`/api/labeler/label/custom/${pid}/${encodeURIComponent(fn)}/${boxIndex}`, {
+            method: 'DELETE'
+          });
+          const result = await response.json();
+          if (result.deleted) {
+            delete boxes[boxIndex].custom_text;
+          }
+        }
+        draw();
+        scheduleAutoSave(); // Auto-save when custom label is updated
+      } catch (error) {
+        console.error('Error updating custom label:', error);
+      }
+    };
+
+    function setCanvasSize(w,h, img) {
+      imgCanvas.width = w; imgCanvas.height = h;
+      drawCanvas.width = w; drawCanvas.height = h;
+      ictx.clearRect(0,0,w,h);
+      ictx.drawImage(img, 0, 0, w, h);
+    }
+
+    function pointerPos(evt) {
+      const r = drawCanvas.getBoundingClientRect();
+      return { x: evt.clientX - r.left, y: evt.clientY - r.top };
+    }
+    
+    function isPointInRotationHandle(x, y, boxIndex) {
+      if (boxIndex !== selected || boxIndex < 0) return false;
+      const b = boxes[boxIndex];
+      const centerX = (b.x1 + b.x2) / 2;
+      const handleY = b.y1 - 25;
+      const distance = Math.sqrt((x - centerX) ** 2 + (y - handleY) ** 2);
+      return distance <= 8; // 8px radius for easier clicking
+    }
+    
+    function calculateRotation(centerX, centerY, mouseX, mouseY) {
+      const angle = Math.atan2(mouseY - centerY, mouseX - centerX);
+      return (angle * 180 / Math.PI + 90) % 360; // +90 to make up direction 0 degrees
+    }
+    
+    function isInBoxCenter(x, y, box) {
+      const centerX = (box.x1 + box.x2) / 2;
+      const centerY = (box.y1 + box.y2) / 2;
+      const width = Math.abs(box.x2 - box.x1);
+      const height = Math.abs(box.y2 - box.y1);
+      
+      // Consider center area as 60% of the box size, minimum 20px
+      const centerWidth = Math.max(width * 0.6, 20);
+      const centerHeight = Math.max(height * 0.6, 20);
+      
+      return (x >= centerX - centerWidth/2 && x <= centerX + centerWidth/2 &&
+              y >= centerY - centerHeight/2 && y <= centerY + centerHeight/2);
+    }
+
+    drawCanvas.addEventListener('mousedown', (e)=>{
+      const p = pointerPos(e);
+      
+      // Check if clicking on rotation handle first
+      for (let i=boxes.length-1; i>=0; --i) {
+        if (isPointInRotationHandle(p.x, p.y, i)) {
+          selected = i;
+          rotating = true;
+          const b = boxes[selected];
+          startX = (b.x1 + b.x2) / 2;
+          startY = (b.y1 + b.y2) / 2;
+          draw();
+          return;
+        }
+      }
+      
+      selected = -1;
+      rotating = false;
+      moving = false;
+      
+      // hit-test for boxes
+      for (let i=boxes.length-1; i>=0; --i) {
+        const b = boxes[i];
+        if (p.x>=b.x1 && p.x<=b.x2 && p.y>=b.y1 && p.y<=b.y2) { 
+          selected = i;
+          
+          // Check if clicking in center (for moving) or edges (for resizing)
+          if (isInBoxCenter(p.x, p.y, b)) {
+            moving = true;
+            startX = p.x;
+            startY = p.y;
+            initialBoxState = { x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2 };
+          } else {
+            // Click on edge - start resizing
+            dragging = true;
+            startX = p.x;
+            startY = p.y;
+          }
+          
+          draw(); 
+          return; 
+        }
+      }
+      
+      // Create new box
+      dragging = true; startX = p.x; startY = p.y;
+      // Get product name for new box
+      const productName = productSelectEl.options[productSelectEl.selectedIndex]?.text || '';
+      const newBox = { 
+        class_id: classSelect.value?Number(classSelect.value):0, 
+        x1:startX, 
+        y1:startY, 
+        x2:startX, 
+        y2:startY,
+        rotation: 0
+      };
+      // Add product name as custom_text if available
+      if (productName && productName !== 'Selecione um produto...') {
+        newBox.custom_text = productName;
+      }
+      boxes.push(newBox);
+      selected = boxes.length-1;
+      draw();
+    });
+    drawCanvas.addEventListener('mousemove', (e)=>{
+      if (selected < 0) return;
+      const p = pointerPos(e);
+      const b = boxes[selected];
+      
+      if (rotating) {
+        // Calculate rotation based on mouse position relative to box center
+        const centerX = (b.x1 + b.x2) / 2;
+        const centerY = (b.y1 + b.y2) / 2;
+        b.rotation = calculateRotation(centerX, centerY, p.x, p.y);
+        draw();
+      } else if (moving) {
+        // Move the entire box
+        const deltaX = p.x - startX;
+        const deltaY = p.y - startY;
+        
+        b.x1 = initialBoxState.x1 + deltaX;
+        b.y1 = initialBoxState.y1 + deltaY;
+        b.x2 = initialBoxState.x2 + deltaX;
+        b.y2 = initialBoxState.y2 + deltaY;
+        
+        draw();
+      } else if (dragging) {
+        // Normal resizing
+        b.x2 = p.x; b.y2 = p.y; 
+        draw();
+      }
+      
+      // Update cursor based on hover position
+      if (!dragging && !moving && !rotating && selected >= 0) {
+        const b = boxes[selected];
+        if (isPointInRotationHandle(p.x, p.y, selected)) {
+          drawCanvas.style.cursor = 'grab';
+        } else if (p.x >= b.x1 && p.x <= b.x2 && p.y >= b.y1 && p.y <= b.y2) {
+          if (isInBoxCenter(p.x, p.y, b)) {
+            drawCanvas.style.cursor = 'move';
+          } else {
+            drawCanvas.style.cursor = 'nw-resize';
+          }
+        } else {
+          drawCanvas.style.cursor = 'crosshair';
+        }
+      } else if (dragging || moving || rotating) {
+        if (moving) drawCanvas.style.cursor = 'move';
+        else if (rotating) drawCanvas.style.cursor = 'grabbing';
+        else drawCanvas.style.cursor = 'nw-resize';
+      } else {
+        drawCanvas.style.cursor = 'crosshair';
+      }
+    });
+    window.addEventListener('mouseup', async ()=>{ 
+      if ((dragging || rotating || moving) && selected >= 0) {
+        // Check if this is a new box with custom_text that needs to be saved
+        const box = boxes[selected];
+        if (box && box.custom_text && productSelectEl.value && frameSelectEl.value) {
+          try {
+            await updateCustomLabel(selected, box.custom_text);
+          } catch (error) {
+            console.error('Error auto-saving custom label:', error);
+          }
+        }
+        // Schedule auto-save for box position/rotation/movement changes
+        scheduleAutoSave();
+      }
+      dragging = false;
+      rotating = false;
+      moving = false;
+      initialBoxState = null;
+    });
+    window.addEventListener('keydown', (e)=>{
+      if (e.key==='Delete' && selected>=0) { 
+        boxes.splice(selected,1); 
+        selected=-1; 
+        draw(); 
+        scheduleAutoSave(); // Auto-save when box is deleted
+      } else if (selected >= 0) {
+        // Rotation controls
+        let rotationChanged = false;
+        if (e.key === 'r' || e.key === 'R') {
+          // Rotate 15 degrees clockwise
+          boxes[selected].rotation = (boxes[selected].rotation || 0) + 15;
+          if (boxes[selected].rotation >= 360) boxes[selected].rotation -= 360;
+          rotationChanged = true;
+        } else if (e.key === 'q' || e.key === 'Q') {
+          // Rotate 15 degrees counter-clockwise
+          boxes[selected].rotation = (boxes[selected].rotation || 0) - 15;
+          if (boxes[selected].rotation < 0) boxes[selected].rotation += 360;
+          rotationChanged = true;
+        } else if (e.key === 't' || e.key === 'T') {
+          // Reset rotation to 0
+          boxes[selected].rotation = 0;
+          rotationChanged = true;
+        }
+        
+        if (rotationChanged) {
+          draw();
+          scheduleAutoSave(); // Auto-save when rotation changes
+        }
+        
+        // Movement controls with arrow keys
+        let movementChanged = false;
+        const moveStep = e.shiftKey ? 10 : 1; // Hold Shift for larger steps
+        
+        if (e.key === 'ArrowLeft') {
+          boxes[selected].x1 -= moveStep;
+          boxes[selected].x2 -= moveStep;
+          movementChanged = true;
+        } else if (e.key === 'ArrowRight') {
+          boxes[selected].x1 += moveStep;
+          boxes[selected].x2 += moveStep;
+          movementChanged = true;
+        } else if (e.key === 'ArrowUp') {
+          boxes[selected].y1 -= moveStep;
+          boxes[selected].y2 -= moveStep;
+          movementChanged = true;
+        } else if (e.key === 'ArrowDown') {
+          boxes[selected].y1 += moveStep;
+          boxes[selected].y2 += moveStep;
+          movementChanged = true;
+        }
+        
+        if (movementChanged) {
+          e.preventDefault(); // Prevent page scrolling
+          draw();
+          scheduleAutoSave(); // Auto-save when position changes
+        }
+      }
+    });
+
+    async function loadClasses(productId) {
+      const r = await fetch(`/api/labeler/classes?product_id=${productId}`);
+      const j = await r.json();
+      const arr = j.classes || ['object'];
+      classSelect.innerHTML = arr.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
+    }
+
+    async function loadProducts() {
+      try {
+        const response = await fetch('/api/products');
+        if (!response.ok) throw new Error('Failed to fetch products');
+        const products = await response.json();
+        
+        productSelectEl.innerHTML = '<option value="">Selecione um produto...</option>';
+        products.forEach(product => {
+          const option = document.createElement('option');
+          option.value = product.id;
+          option.textContent = product.name;
+          productSelectEl.appendChild(option);
+        });
+      } catch (error) {
+        console.error('Error loading products:', error);
+        alert('Erro ao carregar produtos');
+      }
+    }
+    
+    async function loadFrames(productId) {
+      try {
+        const response = await fetch(`/api/products/${productId}/frames`);
+        if (!response.ok) throw new Error('Failed to fetch frames');
+        const frames = await response.json();
+        
+        currentFrames = frames;
+        frameSelectEl.innerHTML = '<option value="">Selecione um frame...</option>';
+        frames.forEach(frame => {
+          const option = document.createElement('option');
+          option.value = frame;
+          option.textContent = frame;
+          frameSelectEl.appendChild(option);
+        });
+        
+        prevFrameBtn.disabled = true;
+        nextFrameBtn.disabled = true;
+        currentFrameIndex = -1;
+      } catch (error) {
+        console.error('Error loading frames:', error);
+        alert('Erro ao carregar frames');
+      }
+    }
+    
+    function updateNavigationButtons() {
+      prevFrameBtn.disabled = currentFrameIndex <= 0;
+      nextFrameBtn.disabled = currentFrameIndex >= currentFrames.length - 1;
+    }
+    
+    function navigateFrame(direction) {
+      if (currentFrames.length === 0) return;
+      
+      const newIndex = currentFrameIndex + direction;
+      if (newIndex >= 0 && newIndex < currentFrames.length) {
+        currentFrameIndex = newIndex;
+        const frame = currentFrames[currentFrameIndex];
+        frameSelectEl.value = frame;
+        loadLabel(Number(productSelectEl.value), frame);
+        updateNavigationButtons();
+      }
+    }
+    
+    async function loadLabel(productId, filename) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.src = `/api/storage/frames/${productId}/${filename}`;
+      await new Promise((res, rej)=>{ img.onload=res; img.onerror=rej; });
+      imgW = img.naturalWidth; imgH = img.naturalHeight;
+      setCanvasSize(imgW, imgH, img);
+
+      const r = await fetch(`/api/labeler/label?product_id=${productId}&filename=${encodeURIComponent(filename)}`);
+      const j = await r.json();
+      boxes = (j.boxes||[]).map(b=>({ ...b, rotation: b.rotation || 0 }));
+      draw();
+      
+      // Update current frame index
+      currentFrameIndex = currentFrames.findIndex(frame => frame === filename);
+      updateNavigationButtons();
+    }
+
+    // Event listeners
+    productSelectEl.addEventListener('change', async () => {
+      const productId = productSelectEl.value;
+      if (productId) {
+        await loadFrames(productId);
+        await loadClasses(productId);
+      } else {
+        frameSelectEl.innerHTML = '<option value="">Primeiro selecione um produto</option>';
+        prevFrameBtn.disabled = true;
+        nextFrameBtn.disabled = true;
+      }
+    });
+    
+    frameSelectEl.addEventListener('change', async () => {
+      const productId = productSelectEl.value;
+      const filename = frameSelectEl.value;
+      if (productId && filename) {
+        await loadLabel(Number(productId), filename);
+      }
+    });
+    
+    prevFrameBtn.addEventListener('click', () => navigateFrame(-1));
+    nextFrameBtn.addEventListener('click', () => navigateFrame(1));
+  
+  loadBtn.addEventListener('click', async()=>{
+      const pid = Number(productSelectEl.value||1);
+      const fn = frameSelectEl.value.trim();
+      if (!pid) { alert('Selecione um produto'); return; }
+      if (!fn) { alert('Selecione um frame'); return; }
+      await loadClasses(pid);
+      await loadLabel(pid, fn);
+    });
+
+    saveBtn.addEventListener('click', async()=>{
+      // Force immediate save
+      await autoSaveLabels();
+    });
+
+    // Initialize
+    (async function init(){
+      await loadProducts();
+      
+      // Prefill from query string and auto-load
+      const q = new URLSearchParams(location.search);
+      const qp = q.get('product_id');
+      const qf = q.get('filename');
+      if (qp) {
+        productSelectEl.value = qp;
+        await loadFrames(qp);
+        await loadClasses(Number(qp));
+        if (qf) {
+          frameSelectEl.value = qf;
+          await loadLabel(Number(qp), qf);
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
